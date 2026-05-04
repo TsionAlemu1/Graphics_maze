@@ -1,6 +1,5 @@
 import pygame
 import random
-import time
 
 # =========================
 # ⚙️ SETTINGS
@@ -11,6 +10,8 @@ CELL_SIZE = 25
 WIDTH = COLS * CELL_SIZE
 HEIGHT = ROWS * CELL_SIZE
 UI_HEIGHT = 80
+
+CHALLENGE_MODE = False  # Bonus mode
 
 pygame.init()
 screen = pygame.display.set_mode((WIDTH, HEIGHT + UI_HEIGHT))
@@ -50,12 +51,13 @@ class Button:
 # =========================
 # 🔘 CREATE BUTTONS
 # =========================
-btn_generate = Button(20, HEIGHT + 20, 140, 40, "Generate")
-btn_solve    = Button(180, HEIGHT + 20, 140, 40, "Solve")
-btn_reset    = Button(340, HEIGHT + 20, 140, 40, "Reset")
+btn_generate = Button(20, HEIGHT + 20, 120, 40, "Generate")
+btn_solve    = Button(160, HEIGHT + 20, 120, 40, "Solve")
+btn_reset    = Button(300, HEIGHT + 20, 120, 40, "Reset")
+btn_challenge= Button(440, HEIGHT + 20, 140, 40, "Challenge")
 
 # =========================
-# 🧠 HELPER FUNCTIONS
+# 🧠 HELPERS
 # =========================
 def valid(r,c):
     return 0 <= r < ROWS and 0 <= c < COLS
@@ -80,6 +82,7 @@ def draw_ui():
     btn_generate.draw(screen)
     btn_solve.draw(screen)
     btn_reset.draw(screen)
+    btn_challenge.draw(screen)
 
 def draw_maze():
     screen.fill((255,255,255))
@@ -105,17 +108,15 @@ def draw_maze():
     pygame.display.update()
 
 # =========================
-# 🔥 MAZE GENERATION (DFS)
+# 🔥 MAZE GENERATION (DFS + "Eating")
 # =========================
 def generate_maze():
     global visited
 
     visited = [[False]*COLS for _ in range(ROWS)]
 
-    stack = []
-    r,c = 0,0
-    visited[r][c] = True
-    stack.append((r,c))
+    stack = [(0,0)]
+    visited[0][0] = True
 
     while stack:
         r,c = stack[-1]
@@ -123,22 +124,41 @@ def generate_maze():
         neighbors = []
         for dr,dc in dirs:
             nr,nc = r+dr, c+dc
-            if valid(nr,nc) and not visited[nr][nc]:
+            if valid(nr,nc):
                 neighbors.append((nr,nc))
 
-        if neighbors:
-            nr,nc = random.choice(neighbors)
+        # Separate unvisited neighbors
+        unvisited = [(nr,nc) for nr,nc in neighbors if not visited[nr][nc]]
+
+        if unvisited:
+            nr,nc = random.choice(unvisited)
             remove_wall(r,c,nr,nc)
             visited[nr][nc] = True
             stack.append((nr,nc))
+
         else:
+            # 🔥 Challenge: break walls even with visited cells
+            if CHALLENGE_MODE:
+                possible = neighbors
+                nr,nc = random.choice(possible)
+
+                # Only remove wall sometimes
+                if random.randint(1,20) == 1:
+                    remove_wall(r,c,nr,nc)
+
             stack.pop()
 
         draw_maze()
-        pygame.time.delay(10)
 
+        # 🔴 eating mouse
+        pygame.draw.circle(screen, (255,0,0),
+                           (c*CELL_SIZE+CELL_SIZE//2, r*CELL_SIZE+CELL_SIZE//2),
+                           CELL_SIZE//4)
+
+        pygame.display.update()
+        pygame.time.delay(10)
 # =========================
-# 🧭 SOLVE MAZE
+# 🧭 SOLVER (Backtracking)
 # =========================
 def solve_maze():
     stack = [(0,0)]
@@ -150,7 +170,7 @@ def solve_maze():
 
         draw_maze()
 
-        # RED (current)
+        # 🔴 Current position
         pygame.draw.circle(screen, (255,0,0),
                            (c*CELL_SIZE+CELL_SIZE//2, r*CELL_SIZE+CELL_SIZE//2),
                            CELL_SIZE//4)
@@ -177,10 +197,11 @@ def solve_maze():
                     stack.append((nr,nc)); moved=True; break
 
         if not moved:
-            # BLUE (dead end)
+            # 🔵 Dead end
             pygame.draw.circle(screen, (0,0,255),
                                (c*CELL_SIZE+CELL_SIZE//2, r*CELL_SIZE+CELL_SIZE//2),
                                CELL_SIZE//4)
+
             pygame.display.update()
             pygame.time.delay(30)
             stack.pop()
@@ -220,5 +241,9 @@ while running:
 
             elif btn_reset.is_clicked(pos):
                 reset_maze()
+
+            elif btn_challenge.is_clicked(pos):
+                CHALLENGE_MODE = not CHALLENGE_MODE
+                print("Challenge Mode:", CHALLENGE_MODE)
 
 pygame.quit()
