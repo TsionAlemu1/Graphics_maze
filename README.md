@@ -21,6 +21,7 @@ This project implements a **proper maze** (a spanning tree) using a stack-based 
 4. If one exists, it chooses randomly, **eats** the connecting wall, and moves there (pushing the new cell).
 5. If none exist, it backtracks (pops the stack).
 6. The process repeats until the stack is empty → all cells are connected uniquely.
+   
 
 ### Solver (Backtracking with Colours)
 
